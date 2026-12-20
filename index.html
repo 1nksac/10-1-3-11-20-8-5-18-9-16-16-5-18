@@ -56,7 +56,7 @@
       if (!raza.ray.intersectPlane(plan, punct)) return;
 
       // 2) noua distanță (nu prea aproape, nu prea departe)
-      const noua = Math.min(14, Math.max(3, tintaDistanta + e.deltaY * 0.005));
+      const noua = Math.min(8, Math.max(3, tintaDistanta + e.deltaY * 0.005)); // 8 = distanța de start, nu pleacă mai în spate
 
       if (noua < tintaDistanta) {
         // ZOOM IN: mutăm focusul spre punctul de sub mouse, ca el să rămână sub mouse
@@ -230,8 +230,3 @@
       meduza.position.y = 1.0 + Math.sin(timp * 0.7) * 0.25; // plutește sus-jos
       renderer.render(scene, camera);
       requestAnimationFrame(anima);
-    }
-    anima();
-  </script>
-</body>
-</html>
