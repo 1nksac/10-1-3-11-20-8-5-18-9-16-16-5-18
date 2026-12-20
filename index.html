@@ -3,23 +3,235 @@
 <head>
   <meta charset="UTF-8">
   <meta name="robots" content="noindex, nofollow">
-  <title>Primul meu site</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>10-1-3-11-20-8-5-18-9-16-16-5-18</title>
   <style>
-    body { font-family: Arial; background: #1e1e2e; color: white; text-align: center; }
-    button { padding: 10px 20px; font-size: 18px; cursor: pointer; }
+    html, body { margin: 0; height: 100%; }
+    body { font-family: Arial; background: #050508; color: white; text-align: center; overflow: hidden; }
+    /* fundalul cu particule stă în spatele a tot */
+    #fundal { position: fixed; inset: 0; z-index: 0; display: block; cursor: grab; }
+    #fundal:active { cursor: grabbing; }
   </style>
 </head>
 <body>
-  <h1>Salut!</h1>
-  <p>Ai apăsat de <span id="nr">0</span> ori.</p>
-  <button onclick="apasa()">Apasă-mă</button>
+  <canvas id="fundal"></canvas>
 
-  <script>
-    let contor = 0;
-    function apasa() {
-      contor++;
-      document.getElementById("nr").textContent = contor;
+  <!-- Fundalul: o meduză din triunghiuri care strălucesc (Three.js) -->
+  <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+
+    const canvas = document.getElementById("fundal");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x050508);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+    const unghi = 15 * Math.PI / 180;          // cât de sus stă camera (în grade)
+    let distanta = 8, tintaDistanta = 8;       // cât de departe e camera de meduză
+    const CENTRU = new THREE.Vector3(0, -1, 0); // poziția de început
+    const focus = CENTRU.clone();             // punctul spre care se uită camera
+    const tintaFocus = focus.clone();
+    const directie = new THREE.Vector3(0, Math.sin(unghi), Math.cos(unghi)); // din focus spre cameră
+    function pozitioneazaCamera() {
+      camera.position.copy(focus).addScaledVector(directie, distanta);
+      camera.lookAt(focus);
     }
+    pozitioneazaCamera();
+
+    // --- zoom cu rotița, spre locul unde e mouse-ul ---
+    const raza = new THREE.Raycaster();
+    const punct = new THREE.Vector3();
+    window.addEventListener("wheel", e => {
+      // 1) aflăm ce punct din scenă e sub mouse
+      const mouse = new THREE.Vector2(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+      raza.setFromCamera(mouse, camera);
+      const plan = new THREE.Plane().setFromNormalAndCoplanarPoint(directie, tintaFocus);
+      if (!raza.ray.intersectPlane(plan, punct)) return;
+
+      // 2) noua distanță (nu prea aproape, nu prea departe)
+      const noua = Math.min(14, Math.max(3, tintaDistanta + e.deltaY * 0.005));
+
+      if (noua < tintaDistanta) {
+        // ZOOM IN: mutăm focusul spre punctul de sub mouse, ca el să rămână sub mouse
+        tintaFocus.sub(punct).multiplyScalar(noua / tintaDistanta).add(punct);
+      } else if (noua > tintaDistanta) {
+        // ZOOM OUT: ne întoarcem treptat spre poziția de început
+        // (până ajungi la distanța de start 8, ești din nou exact în centru)
+        const cat = tintaDistanta < 8 ? Math.min(1, (noua - tintaDistanta) / (8 - tintaDistanta)) : 1;
+        tintaFocus.lerp(CENTRU, cat);
+      }
+      tintaDistanta = noua;
+    }, { passive: true });
+
+    // --- câte particule are fiecare parte a meduzei ---
+    const CLOPOT = 10868;              // "pălăria" de sus
+    const TENTACULE = 24, PE_TENTACUL = 266;
+    const BRATE = 4, PE_BRAT = 604;    // brațele groase din mijloc
+    const NUMAR = CLOPOT + TENTACULE * PE_TENTACUL + BRATE * PE_BRAT;
+
+    const pozitii = new Float32Array(NUMAR * 3);
+    const culori  = new Float32Array(NUMAR * 3);
+    const seminte = new Float32Array(NUMAR);
+    const tipuri  = new Float32Array(NUMAR); // 0 = clopot, 1 = tentacul/braț
+    const tt      = new Float32Array(NUMAR); // 0 = sus, 1 = capăt
+    const faze    = new Float32Array(NUMAR); // ca tentaculele să nu se miște la fel
+    let i = 0;
+    const tmp = new THREE.Color();
+
+    function adauga(x, y, z, culoareA, culoareB, t, tip, faza) {
+      pozitii[i * 3] = x; pozitii[i * 3 + 1] = y; pozitii[i * 3 + 2] = z;
+      tmp.set(culoareA).lerp(new THREE.Color(culoareB), t);
+      culori[i * 3] = tmp.r; culori[i * 3 + 1] = tmp.g; culori[i * 3 + 2] = tmp.b;
+      seminte[i] = Math.random(); tipuri[i] = tip; tt[i] = t; faze[i] = faza;
+      i++;
+    }
+
+    // 1) clopotul: o cupolă turtită, cu marginea ondulată
+    const phiMax = 1.9;
+    for (let k = 0; k < CLOPOT; k++) {
+      const phi = Math.acos(Math.cos(phiMax) + Math.random() * (1 - Math.cos(phiMax)));
+      const theta = Math.random() * Math.PI * 2;
+      const t = phi / phiMax;
+      const r = 2 * (1 + 0.05 * Math.sin(8 * theta) * t ** 3) * (1 - Math.random() * 0.06);
+      adauga(r * Math.sin(phi) * Math.cos(theta), 1.4 * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta),
+             "#c77dff", "#4cc9f0", t, 0, 0);
+    }
+
+    // 2) tentaculele subțiri de pe margine
+    for (let k = 0; k < TENTACULE; k++) {
+      const theta = (k / TENTACULE) * Math.PI * 2;
+      const lungime = 3.5 + Math.random() * 1.5;
+      for (let j = 0; j < PE_TENTACUL; j++) {
+        const t = Math.random();
+        const r = 1.85 * (1 - 0.25 * t);
+        const z = () => (Math.random() - 0.5) * 0.06;
+        adauga(r * Math.cos(theta) + z(), -0.45 - t * lungime, r * Math.sin(theta) + z(),
+               "#4cc9f0", "#7209b7", t, 1, k * 1.3);
+      }
+    }
+
+    // 3) brațele groase și încrețite din mijloc
+    for (let k = 0; k < BRATE; k++) {
+      const theta = (k / BRATE) * Math.PI * 2;
+      for (let j = 0; j < PE_BRAT; j++) {
+        const t = Math.random();
+        const grosime = 0.12 + 0.25 * Math.random() * Math.sin(t * 12) ** 2;
+        const a = Math.random() * Math.PI * 2;
+        const cx = 0.35 * Math.cos(theta) * (1 + t * 0.5);
+        const cz = 0.35 * Math.sin(theta) * (1 + t * 0.5);
+        adauga(cx + grosime * Math.cos(a), -0.2 - t * 3, cz + grosime * Math.sin(a),
+               "#f72585", "#c77dff", t, 1, k * 2 + 10);
+      }
+    }
+
+    const geometrie = new THREE.BufferGeometry();
+    geometrie.setAttribute("position", new THREE.BufferAttribute(pozitii, 3));
+    geometrie.setAttribute("aCuloare", new THREE.BufferAttribute(culori, 3));
+    geometrie.setAttribute("aSamanta", new THREE.BufferAttribute(seminte, 1));
+    geometrie.setAttribute("aTip", new THREE.BufferAttribute(tipuri, 1));
+    geometrie.setAttribute("aT", new THREE.BufferAttribute(tt, 1));
+    geometrie.setAttribute("aFaza", new THREE.BufferAttribute(faze, 1));
+
+    const material = new THREE.ShaderMaterial({
+      uniforms: { uTimp: { value: 0 }, uPixel: { value: renderer.getPixelRatio() } },
+      vertexShader: `
+        attribute vec3 aCuloare;
+        attribute float aSamanta, aTip, aT, aFaza;
+        uniform float uTimp, uPixel;
+        varying vec3 vCuloare;
+        varying float vAlfa, vUnghi;
+        void main() {
+          vec3 p = position;
+          float puls = sin(uTimp * 1.6);            // meduza "înoată": se strânge și se lărgește
+          if (aTip < 0.5) {
+            p.xz *= 1.0 - 0.12 * puls * aT;
+            p.y += 0.08 * puls * (1.0 - aT);
+          } else {
+            p.x += sin(uTimp * 2.0 - aT * 6.0 + aFaza) * 0.35 * aT;   // tentaculele unduiesc
+            p.z += cos(uTimp * 1.7 - aT * 5.0 + aFaza) * 0.35 * aT;
+            p.xz *= 1.0 - 0.12 * puls * (1.0 - aT);
+          }
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = (3.0 + aSamanta * 3.0) * uPixel * (7.0 / -mv.z);
+          gl_Position = projectionMatrix * mv;
+          vCuloare = aCuloare;
+          vAlfa = aTip < 0.5 ? 1.0 : 1.0 - aT * 0.75; // capetele tentaculelor se estompează
+          vUnghi = aSamanta * 6.2831 + uTimp * (0.5 + aSamanta); // triunghiurile se rotesc
+        }`,
+      fragmentShader: `
+        varying vec3 vCuloare;
+        varying float vAlfa, vUnghi;
+        // distanța până la un triunghi echilateral (negativ = înăuntru)
+        float triunghi(vec2 p, float r) {
+          const float k = 1.7320508;
+          p.x = abs(p.x) - r;
+          p.y = p.y + r / k;
+          if (p.x + k * p.y > 0.0) p = vec2(p.x - k * p.y, -k * p.x - p.y) / 2.0;
+          p.x -= clamp(p.x, -2.0 * r, 0.0);
+          return -length(p) * sign(p.y);
+        }
+        void main() {
+          vec2 p = gl_PointCoord - 0.5;
+          p.y = -p.y;
+          float c = cos(vUnghi), s = sin(vUnghi);
+          p = mat2(c, -s, s, c) * p;
+          float d = triunghi(p, 0.3);
+          float plin = smoothstep(0.02, -0.02, d);       // triunghiul
+          float aura = smoothstep(0.15, 0.0, d) * 0.35;  // strălucirea din jur
+          float a = (plin + aura) * vAlfa;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(vCuloare * a, a);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+
+    const meduza = new THREE.Points(geometrie, material);
+    scene.add(meduza);
+
+    // --- tragi cu mouse-ul ca să rotești meduza ---
+    let trage = false, lastX = 0, lastY = 0;
+    let rotX = 0, rotY = 0, tintaX = 0, tintaY = 0;
+    canvas.addEventListener("pointerdown", e => { trage = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("pointerup", () => trage = false);
+    window.addEventListener("pointermove", e => {
+      if (!trage) return;
+      tintaY += (e.clientX - lastX) * 0.005;   // doar stânga-dreapta
+      lastX = e.clientX;
+    });
+
+    function redimensioneaza() {
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", redimensioneaza);
+    redimensioneaza();
+
+    const ceas = new THREE.Clock();
+    function anima() {
+      const dt = ceas.getDelta();
+      const timp = (material.uniforms.uTimp.value += dt);
+      tintaY += dt * 0.15;                          // se rotește singură încet
+      rotX += (tintaX - rotX) * 0.08;
+      rotY += (tintaY - rotY) * 0.08;
+      meduza.rotation.set(rotX, rotY, 0);
+      distanta += (tintaDistanta - distanta) * 0.08;  // zoom lin, nu sacadat
+      focus.lerp(tintaFocus, 0.08);
+      pozitioneazaCamera();
+      meduza.position.y = 1.0 + Math.sin(timp * 0.7) * 0.25; // plutește sus-jos
+      renderer.render(scene, camera);
+      requestAnimationFrame(anima);
+    }
+    anima();
   </script>
 </body>
 </html>
