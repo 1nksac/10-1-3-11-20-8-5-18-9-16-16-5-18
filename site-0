@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Primul meu site</title>
+  <style>
+    body { font-family: Arial; background: #1e1e2e; color: white; text-align: center; }
+    button { padding: 10px 20px; font-size: 18px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Salut!</h1>
+  <p>Ai apăsat de <span id="nr">0</span> ori.</p>
+  <button onclick="apasa()">Apasă-mă</button>
+
+  <script>
+    let contor = 0;
+    function apasa() {
+      contor++;
+      document.getElementById("nr").textContent = contor;
+    }
+  </script>
+</body>
+</html>
